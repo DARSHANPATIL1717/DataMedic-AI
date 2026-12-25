@@ -23,7 +23,7 @@ joblib==1.6.0
 joserfc==1.8.0
 numpy==2.2.6
 opentelemetry-api==1.46.2
-pandas==2.3.3
+pandas==3.1.2
 psycopg==3.3.11
 psycopg-binary==3.3.11
 pycparser==3.12
