@@ -21,7 +21,7 @@ itsdangerous==2.2.0
 jmespath==1.1.0
 joblib==1.6.0
 joserfc==1.8.0
-numpy==2.2.6
+numpy==2.5.5
 opentelemetry-api==1.46.2
 pandas==2.3.3
 psycopg==3.3.11
