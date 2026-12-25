@@ -1,0 +1,40 @@
+name: Verify DataMedic
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Reject local-only files
+        run: python3 tools/check_public.py
+      - name: Build the React client
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm audit --audit-level=moderate
+      - name: Review Python package advisories
+        run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit
+          "$RUNNER_TEMP/audit/bin/pip-audit" --no-deps --disable-pip -r requirements.lock
+      - name: Boot a disposable stack
+        run: |
+          python3 init_env.py
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Run unit and API checks
+        run: |
+          docker compose exec -T app python -m unittest -v test_security
+          docker compose exec -T app python verify.py
+      - name: Stop disposable services
+        if: always()
+        run: docker compose down
+

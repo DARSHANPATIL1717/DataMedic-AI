@@ -1,0 +1,16 @@
+*
+!requirements.lock
+!main.py
+!security.py
+!database.py
+!bootstrap.py
+!verify.py
+!migrate.py
+!report.py
+!engine.py
+!public/
+!public/index.html
+!public/app.js
+!public/app.css
+!public/app.js.LEGAL.txt
+!test_security.py

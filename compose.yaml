@@ -1,0 +1,88 @@
+name: datamedic
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: datamedic
+      POSTGRES_USER: datamedic
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run init_env.py}
+    networks: [private]
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U datamedic"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+  objects:
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    restart: unless-stopped
+    command: mini -dir=/data -bucket=datamedic
+    environment:
+      AWS_ACCESS_KEY_ID: datamedic
+      AWS_SECRET_ACCESS_KEY: ${OBJECT_PASSWORD:?run init_env.py}
+    networks: [private]
+    volumes: ["files:/data"]
+  bootstrap:
+    build: .
+    command: ["python","bootstrap.py"]
+    networks: [private]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_USER: datamedic
+      DB_APP_PASSWORD: ${POSTGRES_PASSWORD:?run init_env.py}
+      RUNTIME_PASSWORD: ${DB_APP_PASSWORD:?run init_env.py}
+      OBJECT_PASSWORD: unused
+    depends_on:
+      postgres:
+        condition: service_healthy
+  app:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777"]
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: 2
+    networks: [default,private]
+    environment:
+      APP_URL: ${APP_URL:?run init_env.py}
+      SESSION_KEY: ${SESSION_KEY:?run init_env.py}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?run init_env.py}
+      OBJECT_PASSWORD: ${OBJECT_PASSWORD:?run init_env.py}
+      PG_HOST: postgres
+      PG_PORT: 5432
+      LOCAL_OBJECT_URL: http://objects:8333
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      objects:
+        condition: service_started
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/me', timeout=5)"]
+      interval: 20s
+      timeout: 8s
+      start_period: 40s
+      retries: 3
+    ports: ["127.0.0.1:${DM_PORT:-8512}:8000"]
+networks:
+  private:
+    internal: true
+volumes:
+  database:
+  files:
